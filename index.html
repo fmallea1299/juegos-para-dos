@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Juegos para Dos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💞</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>💞 Juegos para Dos</h1>
+    <div id="status" class="status off">Sin conectar</div>
+  </header>
+
+  <main>
+    <!-- Pantalla 1: nombre + crear/unirse -->
+    <section id="screen-lobby" class="screen active">
+      <div class="card">
+        <label for="name">Tu nombre</label>
+        <input id="name" maxlength="16" placeholder="Ej: Fer" autocomplete="off">
+      </div>
+      <div class="card">
+        <h2>Crear sala</h2>
+        <p class="muted">Crea una sala y compártele el código o el link.</p>
+        <button id="btn-create" class="btn primary">Crear sala</button>
+      </div>
+      <div class="card">
+        <h2>Unirme a una sala</h2>
+        <input id="join-code" maxlength="4" placeholder="CÓDIGO" autocomplete="off" class="code-input">
+        <button id="btn-join" class="btn">Unirme</button>
+      </div>
+      <p id="lobby-msg" class="msg"></p>
+    </section>
+
+    <!-- Pantalla 2: esperando al otro -->
+    <section id="screen-wait" class="screen">
+      <div class="card center">
+        <p class="muted">Código de la sala</p>
+        <div id="room-code" class="big-code">····</div>
+        <button id="btn-share" class="btn primary">Compartir link</button>
+        <p class="muted small" id="share-msg"></p>
+        <p class="pulse">Esperando que se una tu pareja…</p>
+        <button id="btn-cancel" class="btn ghost">Cancelar</button>
+      </div>
+    </section>
+
+    <!-- Pantalla 3: menú de juegos -->
+    <section id="screen-menu" class="screen">
+      <div class="card center">
+        <p id="vs-line" class="vs"></p>
+      </div>
+      <div id="game-list" class="game-list"></div>
+      <div class="card">
+        <h2>Marcador</h2>
+        <div id="scoreboard"></div>
+      </div>
+      <button id="btn-leave" class="btn ghost">Salir de la sala</button>
+    </section>
+
+    <!-- Pantalla 4: juego -->
+    <section id="screen-game" class="screen">
+      <div class="game-top">
+        <button id="btn-back" class="btn ghost small">← Menú</button>
+        <span id="game-title"></span>
+      </div>
+      <div id="game-root"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/games/conecta4.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
