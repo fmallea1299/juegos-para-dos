@@ -150,3 +150,17 @@ input:focus { border-color: var(--pink); }
   font-size: 1.2rem; font-weight: 700; cursor: pointer; }
 .sd-pad button:active { transform: scale(.94); }
 .sd-levels > div { display: flex; gap: 8px; }
+
+/* ---------- 3 y 4 jugadores ---------- */
+.dot.p2 { background: var(--blue); } .dot.p3 { background: var(--green); }
+.c4-disc.p2 { background: var(--blue); box-shadow: inset 0 -4px 0 #0003; }
+.c4-disc.p3 { background: var(--green); box-shadow: inset 0 -4px 0 #0003; }
+.c4-score { flex-wrap: wrap; gap: 6px 16px; }
+.mm-card.match.p2 .mm-back { box-shadow: inset 0 0 0 4px var(--blue); }
+.mm-card.match.p3 .mm-back { box-shadow: inset 0 0 0 4px var(--green); }
+.sd-cell.p2 { color: var(--blue); } .sd-cell.p3 { color: var(--green); }
+.player-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.player-chip { background: #1a172a; padding: 6px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; }
+.uc-opps { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.uc-opp { text-align: center; padding: 6px 10px; border-radius: 12px; border: 2px solid transparent; }
+.uc-opp.turn { border-color: var(--green); }

@@ -1,4 +1,4 @@
-// Sudoku para dos: resuelven el mismo tablero a la vez. Cada acierto suma 1 punto
+// Sudoku en equipo (2 a 4): resuelven el mismo tablero a la vez. Cada acierto suma 1 punto
 // a quien lo puso y cada error resta 1. El anfitrión genera el tablero y valida las jugadas.
 (function () {
   const LEVELS = { facil: { name: 'Fácil', holes: 38 }, medio: { name: 'Medio', holes: 48 }, dificil: { name: 'Difícil', holes: 54 } };
@@ -37,13 +37,11 @@
   };
 
   function create(root, ctx) {
-    const me = ctx.isHost ? 0 : 1;
-    const names = ctx.isHost ? [ctx.me.name, ctx.opp.name] : [ctx.opp.name, ctx.me.name];
-    let sol = null, grid = null, owner = null, pts = [0, 0], sel = -1, over = true, wins = [0, 0];
+    const N = ctx.players.length, me = ctx.mySeat, names = ctx.players.map(p => p.name);
+    let sol = null, grid = null, owner = null, pts = Array(N).fill(0), sel = -1, over = true, wins = Array(N).fill(0);
 
     root.innerHTML = `
-      <div class="c4-score"><span><span class="dot p0"></span> ${esc(names[0])}: <b id="sd-p0">0</b></span>
-        <span><span class="dot p1"></span> ${esc(names[1])}: <b id="sd-p1">0</b></span></div>
+      <div class="c4-score">${names.map((n, i) => `<span><span class="dot p${i}"></span> ${esc(n)}: <b id="sd-p${i}">0</b></span>`).join('')}</div>
       <div class="c4-info" id="sd-info">Generando tablero…</div>
       <div class="sd-board" id="sd-board"></div>
       <div class="sd-pad" id="sd-pad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>
@@ -89,7 +87,7 @@
 
     // Ambos
     function start(puz, level) {
-      grid = puz.slice(); owner = puz.map(v => (v ? 'g' : null)); pts = [0, 0]; over = false; sel = -1;
+      grid = puz.slice(); owner = puz.map(v => (v ? 'g' : null)); pts = Array(N).fill(0); over = false; sel = -1;
       $('#sd-levels').style.display = 'none';
       $('#sd-info').textContent = `Nivel ${LEVELS[level].name}. Toca una casilla y elige un número`;
       render();
@@ -110,15 +108,16 @@
     }
     function finish() {
       over = true;
-      const res = pts[0] === pts[1] ? 'draw' : ((pts[0] > pts[1] ? 0 : 1) === me ? 'me' : 'opp');
-      if (res !== 'draw') wins[res === 'me' ? me : 1 - me]++;
-      $('#sd-info').textContent = res === 'draw' ? '🤝 ¡Lo resolvieron y empataron!' : res === 'me' ? '🎉 ¡Resuelto! Ganaste en puntos' : `🎉 ¡Resuelto! Ganó ${names[1 - me]} en puntos`;
-      $('#sd-wins').textContent = `Partidas: ${names[0]} ${wins[0]} – ${wins[1]} ${names[1]}`;
+      const best = Math.max(...pts), top = pts.map((v, i) => (v === best ? i : -1)).filter(i => i >= 0);
+      const w = top.length === 1 ? top[0] : null;
+      if (w !== null) wins[w]++;
+      $('#sd-info').textContent = w === null ? '🤝 ¡Lo resolvieron y empataron en puntos!' : w === me ? '🎉 ¡Resuelto! Ganaste en puntos' : `🎉 ¡Resuelto! Ganó ${names[w]} en puntos`;
+      $('#sd-wins').textContent = 'Partidas ganadas: ' + names.map((n, i) => `${n} ${wins[i]}`).join(' · ');
       $('#sd-levels').style.display = '';
-      ctx.reportResult(res);
+      ctx.reportWinner(w);
     }
     function render(keepBad) {
-      $('#sd-p0').textContent = pts[0]; $('#sd-p1').textContent = pts[1];
+      pts.forEach((v, i) => ($('#sd-p' + i).textContent = v));
       if (!grid) return;
       const sr = Math.floor(sel / 9), sc = sel % 9, sv = sel >= 0 ? grid[sel] : 0;
       for (let i = 0; i < 81; i++) {
@@ -127,7 +126,7 @@
         const r = Math.floor(i / 9), c = i % 9;
         el.textContent = grid[i] || '';
         el.classList.toggle('given', owner[i] === 'g');
-        el.classList.toggle('p0', owner[i] === 0); el.classList.toggle('p1', owner[i] === 1);
+        for (let k = 0; k < 4; k++) el.classList.toggle('p' + k, owner[i] === k);
         el.classList.toggle('sel', i === sel);
         el.classList.toggle('peer', sel >= 0 && i !== sel && (r === sr || c === sc || (Math.floor(r / 3) === Math.floor(sr / 3) && Math.floor(c / 3) === Math.floor(sc / 3))));
         el.classList.toggle('same', sv > 0 && grid[i] === sv && i !== sel);
@@ -137,11 +136,11 @@
     if (ctx.isHost) setTimeout(() => newGame('facil'), 30);
 
     return {
-      onMessage(d) {
+      onMessage(d, seat) {
         if (d.start && !ctx.isHost) start(d.start, d.level);
         else if (d.set) applySet(...d.set);
         else if (d.wrong) applyWrong(...d.wrong);
-        else if (d.fill && ctx.isHost) judge(d.fill[0], d.fill[1], 1);
+        else if (d.fill && ctx.isHost) judge(d.fill[0], d.fill[1], seat);
         else if (d.rematch && ctx.isHost && over && LEVELS[d.rematch]) newGame(d.rematch);
       },
       destroy() { document.removeEventListener('keydown', onKey); root.innerHTML = ''; }
@@ -151,5 +150,5 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 
   window.Games = window.Games || {};
-  window.Games.sudoku = { id: 'sudoku', name: 'Sudoku para dos', emoji: '🔢', create, Logic };
+  window.Games.sudoku = { id: 'sudoku', name: 'Sudoku en equipo', emoji: '🔢', min: 2, max: 4, create, Logic };
 })();

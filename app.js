@@ -1,8 +1,11 @@
 (function () {
   const $ = s => document.querySelector(s);
-  const state = { myName: '', oppName: '', current: null, currentId: null };
+  // players: lista de la sala [{id, name}] (el anfitrión es el primero, id 'host').
+  // gamePlayers: copia fija de la lista al empezar un juego; el asiento de cada uno es su posición.
+  const state = { myName: '', players: [], gamePlayers: null, current: null, currentId: null };
+  const SEAT_COLORS = ['p0', 'p1', 'p2', 'p3'];
 
-  // ---------- utilidades de pantalla ----------
+  // ---------- utilidades ----------
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     $('#screen-' + id).classList.add('active');
@@ -11,9 +14,10 @@
   let toastTimer;
   function toast(text) {
     const t = $('#toast'); t.textContent = text; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+  window.esc = esc;
 
   // ---------- nombre ----------
   const nameInput = $('#name');
@@ -25,97 +29,148 @@
     return n;
   }
 
-  // ---------- marcador histórico (se guarda en este dispositivo) ----------
-  function scoreKey() { return 'jpd:score:' + state.oppName.toLowerCase(); }
-  function loadScore() { try { return JSON.parse(localStorage.getItem(scoreKey())) || {}; } catch (e) { return {}; } }
-  function reportResult(gameId, result) {
-    const s = loadScore();
-    s[gameId] = s[gameId] || { me: 0, opp: 0, draw: 0 };
-    s[gameId][result]++;
-    localStorage.setItem(scoreKey(), JSON.stringify(s));
+  // ---------- marcador de victorias (se guarda en este dispositivo) ----------
+  function loadWins() { try { return JSON.parse(localStorage.getItem('jpd:wins')) || {}; } catch (e) { return {}; } }
+  function recordWinner(gameId, seat) {
+    if (seat === null || seat === undefined || !state.gamePlayers) return;
+    const w = loadWins(); const name = state.gamePlayers[seat].name;
+    w[gameId] = w[gameId] || {}; w[gameId][name] = (w[gameId][name] || 0) + 1;
+    localStorage.setItem('jpd:wins', JSON.stringify(w));
   }
   function renderScore() {
-    const s = loadScore();
-    const ids = Object.keys(s);
-    if (!ids.length) { $('#scoreboard').innerHTML = '<p class="muted">Todavía no han jugado. ¡A darle!</p>'; return; }
-    let totMe = 0, totOpp = 0;
-    const rows = ids.map(id => {
-      const g = window.Games[id]; const r = s[id];
-      totMe += r.me; totOpp += r.opp;
-      return `<div class="score-row"><span>${g ? g.emoji + ' ' + g.name : id}</span><span>${r.me} – ${r.opp}${r.draw ? ` (${r.draw} empates)` : ''}</span></div>`;
+    const w = loadWins();
+    const names = state.players.map(p => p.name);
+    const total = n => Object.values(w).reduce((a, g) => a + (g[n] || 0), 0);
+    if (!names.some(n => total(n) > 0)) { $('#scoreboard').innerHTML = '<p class="muted">Todavía nadie gana una partida. ¡A darle!</p>'; return; }
+    const sorted = names.slice().sort((a, b) => total(b) - total(a));
+    let html = sorted.map((n, i) => `<div class="score-row"><span>${i === 0 ? '👑 ' : ''}${esc(n)}</span><b>${total(n)}</b></div>`).join('');
+    html += Object.keys(w).filter(id => window.Games[id] && names.some(n => w[id][n])).map(id => {
+      const g = window.Games[id];
+      return `<div class="score-row small muted"><span>${g.emoji} ${g.name}</span><span>${names.filter(n => w[id][n]).map(n => `${esc(n)} ${w[id][n]}`).join(' · ')}</span></div>`;
     }).join('');
-    $('#scoreboard').innerHTML =
-      `<div class="score-row"><b>${esc(state.myName)} vs ${esc(state.oppName)}</b><b>${totMe} – ${totOpp}</b></div>` + rows;
+    $('#scoreboard').innerHTML = html;
   }
 
-  // ---------- menú ----------
+  // ---------- menú / sala ----------
   function renderMenu() {
-    $('#vs-line').innerHTML = `💞 <b>${esc(state.myName)}</b> y <b>${esc(state.oppName)}</b>`;
+    $('#room-code').textContent = Net.code || '····';
+    $('#player-list').innerHTML = state.players.map((p, i) =>
+      `<span class="player-chip"><span class="dot ${SEAT_COLORS[i]}"></span>${esc(p.name)}${p.id === 'host' ? ' 👑' : ''}${p.id === Net.myId() ? ' (tú)' : ''}</span>`).join('');
+    const n = state.players.length;
+    $('#room-hint').textContent = n < 2 ? 'Esperando que se una alguien más…' : (n < 4 ? `Son ${n}. Pueden entrar hasta ${4 - n} más.` : 'Sala llena (4 de 4).');
+    $('#btn-share').style.display = n < 4 ? '' : 'none';
     const list = $('#game-list'); list.innerHTML = '';
     Object.values(window.Games).forEach(g => {
       const el = document.createElement('div');
-      el.className = 'game-tile';
-      el.innerHTML = `<div class="emoji">${g.emoji}</div><div class="name">${g.name}</div>`;
-      el.addEventListener('click', () => pickGame(g.id));
+      const ok = n >= g.min && n <= g.max;
+      el.className = 'game-tile' + (ok ? '' : ' soon');
+      el.innerHTML = `<div class="emoji">${g.emoji}</div><div class="name">${g.name}</div><div class="muted small">${g.min}–${g.max} jugadores</div>`;
+      if (ok) el.addEventListener('click', () => pickGame(g.id));
       list.appendChild(el);
     });
     renderScore();
     show('menu');
   }
 
-  // El anfitrión decide qué juego se abre para que ambos queden siempre sincronizados.
+  // El anfitrión decide qué juego se abre, así todos quedan sincronizados.
   function pickGame(id) {
-    if (Net.isHost) { Net.send({ t: 'start', game: id }); startGame(id); }
-    else Net.send({ t: 'request', game: id });
+    if (state.players.length < 2) { toast('Espera a que se una alguien 🙂'); return; }
+    if (Net.isHost) {
+      const players = state.players.map(p => ({ id: p.id, name: p.name }));
+      Net.broadcast({ t: 'start', game: id, players });
+      startGame(id, players);
+    } else Net.send({ t: 'request', game: id });
   }
 
-  function startGame(id) {
+  function startGame(id, players) {
     stopGame();
     const g = window.Games[id]; if (!g) return;
-    state.currentId = id;
+    state.currentId = id; state.gamePlayers = players;
+    const mySeat = players.findIndex(p => p.id === Net.myId());
     $('#game-title').textContent = g.emoji + ' ' + g.name;
     show('game');
     state.current = g.create($('#game-root'), {
       isHost: Net.isHost,
-      me: { name: state.myName },
-      opp: { name: state.oppName },
-      send: d => Net.send({ t: 'g', d }),
-      reportResult: r => reportResult(id, r)
+      mySeat,
+      players: players.map(p => ({ name: p.name })),
+      // invitado -> anfitrión, o anfitrión -> todos
+      send: d => Net.isHost ? Net.broadcast({ t: 'g', d }) : Net.send({ t: 'g', d }),
+      // solo anfitrión: a un asiento específico
+      sendTo: (seat, d) => Net.sendTo(players[seat].id, { t: 'g', d }),
+      // seat del ganador, o null si es empate
+      reportWinner: seat => recordWinner(id, seat)
     });
   }
   function stopGame() {
     if (state.current) { state.current.destroy(); state.current = null; state.currentId = null; }
   }
 
-  $('#btn-back').addEventListener('click', () => { Net.send({ t: 'menu' }); stopGame(); renderMenu(); });
-
-  // ---------- red ----------
-  Net.on('open', () => {
-    Net.send({ t: 'hello', name: state.myName });
+  $('#btn-back').addEventListener('click', () => {
+    if (Net.isHost) { Net.broadcast({ t: 'menu' }); stopGame(); renderMenu(); }
+    else Net.send({ t: 'menu' });
   });
-  Net.on('data', msg => {
+
+  // ---------- red: anfitrión ----------
+  function hostBroadcastRoom() {
+    Net.broadcast({ t: 'room', players: state.players });
+    if (!state.current) renderMenu();
+  }
+  Net.acceptJoins = () => (state.current ? 'busy' : true);
+  Net.on('join', id => { /* esperamos su saludo con el nombre */ });
+  Net.on('leave', id => {
+    const p = state.players.find(x => x.id === id); if (!p) return;
+    state.players = state.players.filter(x => x.id !== id);
+    toast(`${p.name} salió de la sala`);
+    if (state.current && state.gamePlayers.some(x => x.id === id)) {
+      stopGame(); Net.broadcast({ t: 'menu', reason: `${p.name} se desconectó` });
+    }
+    hostBroadcastRoom();
+  });
+
+  // ---------- red: mensajes ----------
+  Net.on('data', (msg, from) => {
     if (!msg || typeof msg !== 'object') return;
-    switch (msg.t) {
-      case 'hello':
-        state.oppName = String(msg.name || 'Pareja').slice(0, 16);
-        setStatus('Conectados', 'on');
-        toast(`¡${state.oppName} está aquí! 💞`);
-        renderMenu();
-        break;
-      case 'request': if (Net.isHost) pickGame(msg.game); break;
-      case 'start': startGame(msg.game); break;
-      case 'menu': stopGame(); renderMenu(); break;
-      case 'g': if (state.current) state.current.onMessage(msg.d); break;
+    if (Net.isHost) {
+      switch (msg.t) {
+        case 'hello': {
+          if (state.players.some(p => p.id === from)) return;
+          let name = String(msg.name || 'Jugador').slice(0, 16);
+          if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name += ' ' + (state.players.length + 1);
+          state.players.push({ id: from, name });
+          toast(`¡${name} entró! 💞`);
+          hostBroadcastRoom();
+          break;
+        }
+        case 'request': if (!state.current) pickGame(msg.game); break;
+        case 'menu': if (state.current) { Net.broadcast({ t: 'menu' }); stopGame(); renderMenu(); } break;
+        case 'g': {
+          const seat = state.gamePlayers ? state.gamePlayers.findIndex(p => p.id === from) : -1;
+          if (state.current && seat >= 0) state.current.onMessage(msg.d, seat);
+          break;
+        }
+      }
+    } else {
+      switch (msg.t) {
+        case 'room':
+          state.players = msg.players;
+          setStatus('Conectado', 'on');
+          if (!state.current) renderMenu();
+          break;
+        case 'reject':
+          $('#lobby-msg').textContent = msg.reason === 'full' ? 'La sala está llena (máximo 4 personas).' : 'Están en medio de una partida. Intenta en un rato 🙂';
+          Net.leave(); setStatus('Sin conectar', 'off'); show('lobby');
+          break;
+        case 'start': startGame(msg.game, msg.players); break;
+        case 'menu': stopGame(); if (msg.reason) toast(msg.reason); renderMenu(); break;
+        case 'g': if (state.current) state.current.onMessage(msg.d, 0); break;
+      }
     }
   });
+  Net.on('open', () => Net.send({ t: 'hello', name: state.myName }));
   Net.on('close', () => {
     stopGame();
-    toast('Se perdió la conexión 😢');
-    if (Net.isHost && Net.peer && !Net.peer.destroyed) {
-      setStatus('Esperando…', 'wait'); show('wait');   // la sala sigue abierta con el mismo código
-    } else {
-      Net.leave(); setStatus('Sin conectar', 'off'); show('lobby');
-    }
+    toast('Se cerró la sala o se perdió la conexión 😢');
+    Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
   Net.on('error', err => {
     const msgs = {
@@ -126,17 +181,19 @@
     };
     $('#lobby-msg').textContent = msgs[err && err.type] || 'Ocurrió un error de conexión. Intenta otra vez.';
     console.error(err);
-    Net.leave(); setStatus('Sin conectar', 'off'); show('lobby');
+    stopGame(); Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
 
-  // ---------- botones de la sala ----------
+  // ---------- botones ----------
   $('#btn-create').addEventListener('click', () => {
     const n = getName(); if (!n) return;
     state.myName = n; $('#lobby-msg').textContent = '';
     setStatus('Creando sala…', 'wait');
     Net.host(code => {
-      $('#room-code').textContent = code; $('#share-msg').textContent = '';
-      setStatus('Esperando…', 'wait'); show('wait');
+      state.players = [{ id: 'host', name: n }];
+      $('#share-msg').textContent = '';
+      setStatus('Sala abierta', 'on');
+      renderMenu();
     });
   });
 
@@ -160,12 +217,11 @@
       $('#share-msg').textContent = 'Link copiado. Pégalo en WhatsApp 💌';
     } catch (e) { $('#share-msg').textContent = url; }
   });
-  $('#btn-cancel').addEventListener('click', () => { Net.leave(); setStatus('Sin conectar', 'off'); show('lobby'); });
   $('#btn-leave').addEventListener('click', () => {
-    Net.leave(); stopGame(); setStatus('Sin conectar', 'off'); show('lobby');
+    stopGame(); Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
 
-  // Si llega con un link ?sala=XXXX, se rellena el código y se une sola si ya tiene nombre.
+  // Link con ?sala=XXXX: se rellena el código y entra sola si ya tiene nombre.
   const urlCode = new URLSearchParams(location.search).get('sala');
   if (urlCode) {
     $('#join-code').value = urlCode.toUpperCase();

@@ -1,4 +1,4 @@
-// Cartas de colores: juego de descarte para dos. El anfitrión maneja el mazo (autoridad)
+// Cartas de colores: juego de descarte para 2 a 4 jugadores. El anfitrión maneja el mazo (autoridad)
 // y le manda a cada jugador solo lo que puede ver.
 (function () {
   const COLORS = ['r', 'y', 'g', 'b'];
@@ -22,9 +22,9 @@
 
   // ---------- Lógica (solo la ejecuta el anfitrión) ----------
   const Logic = {
-    deal(starter) {
-      const s = { deck: newDeck(), hands: [[], []], pile: [], color: null, turn: starter, drew: false, winner: null, log: '' };
-      for (let i = 0; i < 7; i++) { s.hands[0].push(s.deck.pop()); s.hands[1].push(s.deck.pop()); }
+    deal(n, starter) {
+      const s = { n, deck: newDeck(), hands: Array.from({ length: n }, () => []), pile: [], color: null, turn: starter, dir: 1, drew: false, winner: null, log: '' };
+      for (let i = 0; i < 7; i++) for (const h of s.hands) h.push(s.deck.pop());
       let top; // la primera carta del montón debe ser un número
       do { top = s.deck.pop(); if (!/^\d$/.test(top.v)) s.deck.unshift(top); } while (!/^\d$/.test(top.v));
       s.pile.push(top); s.color = top.c;
@@ -46,7 +46,7 @@
     // Devuelve true si la acción fue válida.
     act(s, p, a, names) {
       if (s.winner !== null || s.turn !== p) return false;
-      const o = 1 - p;
+      const next = k => (((p + s.dir * k) % s.n) + s.n) % s.n;
       if (a.type === 'play') {
         const idx = s.hands[p].findIndex(c => c.id === a.id);
         if (idx < 0) return false;
@@ -58,11 +58,18 @@
         s.drew = false;
         s.log = `${names[p]} jugó ${describe(card, s.color)}`;
         if (!s.hands[p].length) { s.winner = p; s.log = `¡${names[p]} se quedó sin cartas!`; return true; }
-        if (card.v === '+2') { Logic.give(s, o, 2); s.log += ` y ${names[o]} roba 2`; }
-        else if (card.v === '+4') { Logic.give(s, o, 4); s.log += ` y ${names[o]} roba 4`; }
-        // Con dos jugadores, salto, reversa, +2 y +4 hacen que vuelvas a jugar.
-        if (!['skip', 'rev', '+2', '+4'].includes(card.v)) s.turn = o;
-        else s.log += ' (vuelve a jugar)';
+        if (card.v === 'rev') {
+          s.dir = -s.dir;
+          if (s.n === 2) { s.log += ' (vuelve a jugar)'; return true; } // con 2, reversa = salto
+          s.turn = (((p + s.dir) % s.n) + s.n) % s.n; s.log += ' (cambia el sentido)'; return true;
+        }
+        const o = next(1);
+        if (card.v === '+2' || card.v === '+4') {
+          const k = card.v === '+2' ? 2 : 4;
+          Logic.give(s, o, k); s.log += ` y ${names[o]} roba ${k} y pierde el turno`;
+          s.turn = next(2);
+        } else if (card.v === 'skip') { s.log += ` y ${names[o]} pierde el turno`; s.turn = next(2); }
+        else s.turn = o;
         return true;
       }
       if (a.type === 'draw') {
@@ -72,16 +79,15 @@
       }
       if (a.type === 'pass') {
         if (!s.drew) return false;
-        s.drew = false; s.turn = o; s.log = `${names[p]} pasó`;
+        s.drew = false; s.turn = next(1); s.log = `${names[p]} pasó`;
         return true;
       }
       return false;
     },
     viewFor(s, p) {
       return {
-        hand: s.hands[p], opp: s.hands[1 - p].length, top: Logic.top(s), color: s.color,
-        myTurn: s.turn === p, drew: s.drew, deck: s.deck.length, log: s.log,
-        result: s.winner === null ? null : (s.winner === p ? 'me' : 'opp')
+        hand: s.hands[p], counts: s.hands.map(h => h.length), top: Logic.top(s), color: s.color,
+        turn: s.turn, dir: s.dir, drew: s.drew, deck: s.deck.length, log: s.log, winner: s.winner
       };
     }
   };
@@ -98,13 +104,12 @@
   }
 
   function create(root, ctx) {
-    const me = ctx.isHost ? 0 : 1;
-    const names = ctx.isHost ? [ctx.me.name, ctx.opp.name] : [ctx.opp.name, ctx.me.name];
-    let state = null, round = 0, view = null, reported = false, session = [0, 0];
+    const N = ctx.players.length, me = ctx.mySeat, names = ctx.players.map(p => p.name);
+    let state = null, round = 0, view = null, reported = false, wins = Array(N).fill(0), pendingWild = null;
 
     root.innerHTML = `
-      <div class="c4-score"><span>${esc(ctx.me.name)}: <b id="uc-s-me">0</b></span><span>${esc(ctx.opp.name)}: <b id="uc-s-opp">0</b></span></div>
-      <div class="uc-opp" id="uc-opp"></div>
+      <div class="c4-score">${names.map((n, i) => `<span><span class="dot p${i}"></span> ${esc(n)}: <b class="ucw${i}">0</b></span>`).join('')}</div>
+      <div class="uc-opps" id="uc-opps"></div>
       <div class="uc-table">
         <div class="uc-deck" id="uc-deck"><div class="uc uc-back"><span class="uc-mid">🂠</span></div><small id="uc-deckn"></small></div>
         <div id="uc-top"></div>
@@ -122,28 +127,22 @@
         <div>${COLORS.map(c => `<button class="uc-pick uc-${c}" data-c="${c}">${COLOR_NAME[c]}</button>`).join('')}</div>
       </div>`;
     const $ = s => root.querySelector(s);
-    let pendingWild = null;
 
-    // Acciones del jugador local
     function doAction(a) {
       if (ctx.isHost) { if (Logic.act(state, 0, a, names)) broadcast(); }
       else ctx.send({ act: a });
     }
     function broadcast() {
-      ctx.send({ view: Logic.viewFor(state, 1) });
+      for (let i = 1; i < N; i++) ctx.sendTo(i, { view: Logic.viewFor(state, i) });
       render(Logic.viewFor(state, 0));
     }
-    function newRound() {
-      round++; reported = false;
-      state = Logic.deal(round % 2 === 1 ? 0 : 1);
-      broadcast();
-    }
+    function newRound() { round++; state = Logic.deal(N, (round - 1) % N); broadcast(); }
 
-    $('#uc-deck').addEventListener('click', () => { if (view && view.myTurn && !view.drew && !view.result) doAction({ type: 'draw' }); });
+    $('#uc-deck').addEventListener('click', () => { if (myTurn() && !view.drew) doAction({ type: 'draw' }); });
     $('#uc-pass').addEventListener('click', () => doAction({ type: 'pass' }));
     $('#uc-again').addEventListener('click', () => { if (ctx.isHost) newRound(); else ctx.send({ rematch: true }); $('#uc-again').disabled = true; });
     $('#uc-hand').addEventListener('click', e => {
-      const el = e.target.closest('.uc'); if (!el || !view || !view.myTurn || view.result) return;
+      const el = e.target.closest('.uc'); if (!el || !myTurn()) return;
       const card = view.hand.find(c => c.id === +el.dataset.id);
       if (!card || !playable(card)) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return; }
       if (card.c === 'w') { pendingWild = card.id; $('#uc-picker').style.display = ''; return; }
@@ -154,42 +153,50 @@
       doAction({ type: 'play', id: pendingWild, color: b.dataset.c }); pendingWild = null;
     }));
 
+    function myTurn() { return view && view.winner === null && view.turn === me; }
     function playable(card) { return card.c === 'w' || card.c === view.color || card.v === view.top.v; }
 
     function render(v) {
       view = v;
-      $('#uc-opp').innerHTML = `<div class="muted small">${esc(ctx.opp.name)} tiene ${v.opp} carta${v.opp === 1 ? '' : 's'}${v.opp === 1 ? ' ¡ÚLTIMA!' : ''}</div>` +
-        `<div class="uc-fan">${'<div class="uc uc-back mini"></div>'.repeat(Math.min(v.opp, 15))}</div>`;
+      // Rivales en orden de turno a partir de mí
+      const order = []; for (let k = 1; k < N; k++) order.push((me + k) % N);
+      $('#uc-opps').innerHTML = order.map(i => `
+        <div class="uc-opp ${v.turn === i && v.winner === null ? 'turn' : ''}">
+          <div class="small"><span class="dot p${i}"></span> ${esc(names[i])} · ${v.counts[i]}${v.counts[i] === 1 ? ' ¡ÚLTIMA!' : ''}</div>
+          <div class="uc-fan">${'<div class="uc uc-back mini"></div>'.repeat(Math.min(v.counts[i], 12))}</div>
+        </div>`).join('');
       $('#uc-top').innerHTML = cardHTML(v.top, 'big');
-      $('#uc-color').innerHTML = `<span class="dot-big uc-${v.color}"></span><small>${COLOR_NAME[v.color]}</small>`;
+      $('#uc-color').innerHTML = `<span class="dot-big uc-${v.color}"></span><small>${COLOR_NAME[v.color]}</small>${N > 2 ? `<small>${v.dir === 1 ? '↻' : '↺'} sentido</small>` : ''}`;
       $('#uc-deckn').textContent = v.deck + ' en el mazo';
       $('#uc-log').textContent = v.log;
       const sorted = v.hand.slice().sort((a, b) => (a.c + a.v).localeCompare(b.c + b.v));
-      $('#uc-hand').innerHTML = sorted.map(c => cardHTML(c, v.myTurn && !v.result && playable(c) ? 'ok' : 'dim')).join('');
-      $('#uc-deck').classList.toggle('glow', v.myTurn && !v.drew && !v.result);
-      $('#uc-pass').style.display = v.myTurn && v.drew && !v.result ? '' : 'none';
-      $('#uc-again').style.display = v.result ? '' : 'none';
+      $('#uc-hand').innerHTML = sorted.map(c => cardHTML(c, myTurn() && playable(c) ? 'ok' : 'dim')).join('');
+      $('#uc-deck').classList.toggle('glow', myTurn() && !v.drew);
+      $('#uc-pass').style.display = myTurn() && v.drew ? '' : 'none';
+      $('#uc-again').style.display = v.winner !== null ? '' : 'none';
       $('#uc-again').disabled = false;
-      if (v.result) {
-        $('#uc-info').textContent = v.result === 'me' ? '🎉 ¡Ganaste!' : `😅 Ganó ${ctx.opp.name}`;
+      if (v.winner !== null) {
+        $('#uc-info').innerHTML = v.winner === me ? '🎉 ¡Ganaste!' : `<span class="dot p${v.winner}"></span> Ganó ${esc(names[v.winner])}`;
         if (!reported) {
-          reported = true; ctx.reportResult(v.result);
-          const k = v.result === 'me' ? 'me' : 'opp'; session[k === 'me' ? 0 : 1]++;
-          $('#uc-s-me').textContent = session[0]; $('#uc-s-opp').textContent = session[1];
+          reported = true; ctx.reportWinner(v.winner);
+          wins[v.winner]++; $('.ucw' + v.winner).textContent = wins[v.winner];
         }
       } else {
         reported = false;
-        $('#uc-info').textContent = v.myTurn ? (v.drew ? 'Juega una carta o pasa' : '¡Tu turno! Juega una carta o roba del mazo') : `Turno de ${ctx.opp.name}…`;
+        $('#uc-info').innerHTML = myTurn() ? (v.drew ? 'Juega una carta o pasa' : '¡Tu turno! Juega una carta o roba del mazo')
+          : `<span class="dot p${v.turn}"></span> Turno de ${esc(names[v.turn])}…`;
       }
     }
 
     if (ctx.isHost) newRound();
 
     return {
-      onMessage(d) {
+      onMessage(d, seat) {
         if (ctx.isHost) {
-          if (d.act && Logic.act(state, 1, d.act, names)) broadcast();
-          else if (d.act) ctx.send({ view: Logic.viewFor(state, 1) }); // acción inválida: reenviar estado
+          if (d.act) {
+            if (Logic.act(state, seat, d.act, names)) broadcast();
+            else ctx.sendTo(seat, { view: Logic.viewFor(state, seat) }); // jugada inválida: reenviar estado
+          }
           if (d.rematch && state.winner !== null) newRound();
         } else if (d.view) render(d.view);
       },
@@ -200,5 +207,5 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 
   window.Games = window.Games || {};
-  window.Games.cartas = { id: 'cartas', name: 'Cartas de colores', emoji: '🃏', create, Logic };
+  window.Games.cartas = { id: 'cartas', name: 'Cartas de colores', emoji: '🃏', min: 2, max: 4, create, Logic };
 })();

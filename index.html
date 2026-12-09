@@ -22,7 +22,7 @@
       </div>
       <div class="card">
         <h2>Crear sala</h2>
-        <p class="muted">Crea una sala y compártele el código o el link.</p>
+        <p class="muted">Crea una sala e invita a 1, 2 o 3 personas con el código o el link.</p>
         <button id="btn-create" class="btn primary">Crear sala</button>
       </div>
       <div class="card">
@@ -33,32 +33,25 @@
       <p id="lobby-msg" class="msg"></p>
     </section>
 
-    <!-- Pantalla 2: esperando al otro -->
-    <section id="screen-wait" class="screen">
-      <div class="card center">
-        <p class="muted">Código de la sala</p>
-        <div id="room-code" class="big-code">····</div>
-        <button id="btn-share" class="btn primary">Compartir link</button>
-        <p class="muted small" id="share-msg"></p>
-        <p class="pulse">Esperando que se una tu pareja…</p>
-        <button id="btn-cancel" class="btn ghost">Cancelar</button>
-      </div>
-    </section>
-
-    <!-- Pantalla 3: menú de juegos -->
+    <!-- Pantalla 2: sala y menú de juegos -->
     <section id="screen-menu" class="screen">
       <div class="card center">
-        <p id="vs-line" class="vs"></p>
+        <p class="muted small">Código de la sala</p>
+        <div id="room-code" class="big-code">····</div>
+        <button id="btn-share" class="btn primary">Invitar (compartir link)</button>
+        <p class="muted small" id="share-msg"></p>
+        <div id="player-list" class="player-list"></div>
+        <p class="muted small" id="room-hint"></p>
       </div>
       <div id="game-list" class="game-list"></div>
       <div class="card">
-        <h2>Marcador</h2>
+        <h2>Marcador de victorias</h2>
         <div id="scoreboard"></div>
       </div>
       <button id="btn-leave" class="btn ghost">Salir de la sala</button>
     </section>
 
-    <!-- Pantalla 4: juego -->
+    <!-- Pantalla 3: juego -->
     <section id="screen-game" class="screen">
       <div class="game-top">
         <button id="btn-back" class="btn ghost small">← Menú</button>

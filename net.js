@@ -1,8 +1,9 @@
-// Conexión directa entre dos navegadores usando PeerJS (WebRTC).
-// El anfitrión registra un id fijo derivado del código de sala; el invitado se conecta a ese id.
+// Conexión entre navegadores usando PeerJS (WebRTC), en estrella:
+// el anfitrión recibe a hasta 3 invitados y reenvía todo. Los invitados solo hablan con el anfitrión.
 (function () {
   const PREFIX = 'juegosparados-v1-';
-  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sin I ni O para evitar confusiones
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const MAX_GUESTS = 3;
 
   function randomCode() {
     let c = '';
@@ -11,28 +12,22 @@
   }
 
   const Net = {
-    peer: null,
-    conn: null,
-    isHost: false,
-    code: null,
-    handlers: { open: [], data: [], close: [], error: [] },
+    peer: null, isHost: false, code: null,
+    conns: {},          // anfitrión: id -> conexión de cada invitado
+    hostConn: null,     // invitado: conexión con el anfitrión
+    acceptJoins: () => true,
+    handlers: { join: [], data: [], leave: [], open: [], close: [], error: [] },
 
     on(evt, fn) { this.handlers[evt].push(fn); },
-    emit(evt, arg) { this.handlers[evt].forEach(fn => fn(arg)); },
+    emit(evt, ...a) { this.handlers[evt].forEach(fn => fn(...a)); },
 
-    send(msg) {
-      if (this.conn && this.conn.open) this.conn.send(msg);
-    },
+    // Invitado -> anfitrión
+    send(msg) { if (this.hostConn && this.hostConn.open) this.hostConn.send(msg); },
+    // Anfitrión -> un invitado
+    sendTo(id, msg) { const c = this.conns[id]; if (c && c.open) c.send(msg); },
+    // Anfitrión -> todos los invitados
+    broadcast(msg) { Object.values(this.conns).forEach(c => c.open && c.send(msg)); },
 
-    _wireConn(conn) {
-      this.conn = conn;
-      conn.on('open', () => this.emit('open'));
-      conn.on('data', d => this.emit('data', d));
-      conn.on('close', () => { this.conn = null; this.emit('close'); });
-      conn.on('error', e => this.emit('error', e));
-    },
-
-    // Crea una sala. onReady(code) se llama cuando el código está registrado.
     host(onReady, tries = 0) {
       this.leave();
       this.isHost = true;
@@ -41,16 +36,22 @@
       this.peer = peer;
       peer.on('open', () => { this.code = code; onReady(code); });
       peer.on('connection', conn => {
-        if (this.conn && this.conn.open) { conn.on('open', () => conn.close()); return; } // sala llena
-        this._wireConn(conn);
+        conn.on('open', () => {
+          const reason = Object.keys(this.conns).length >= MAX_GUESTS ? 'full' : this.acceptJoins();
+          if (reason !== true) { conn.send({ t: 'reject', reason }); setTimeout(() => conn.close(), 300); return; }
+          this.conns[conn.peer] = conn;
+          this.emit('join', conn.peer);
+        });
+        conn.on('data', d => { if (this.conns[conn.peer]) this.emit('data', d, conn.peer); });
+        conn.on('close', () => { if (this.conns[conn.peer]) { delete this.conns[conn.peer]; this.emit('leave', conn.peer); } });
       });
       peer.on('error', err => {
         if (err.type === 'unavailable-id' && tries < 5) { this.host(onReady, tries + 1); return; }
+        if (err.type === 'peer-unavailable' || err.type === 'network' && Object.keys(this.conns).length) return;
         this.emit('error', err);
       });
     },
 
-    // Se une a la sala con el código dado.
     join(code) {
       this.leave();
       this.isHost = false;
@@ -59,15 +60,23 @@
       this.peer = peer;
       peer.on('open', () => {
         const conn = peer.connect(PREFIX + code, { reliable: true });
-        this._wireConn(conn);
+        this.hostConn = conn;
+        conn.on('open', () => this.emit('open'));
+        conn.on('data', d => this.emit('data', d, 'host'));
+        conn.on('close', () => { if (this.hostConn === conn) { this.hostConn = null; this.emit('close'); } });
       });
       peer.on('error', err => this.emit('error', err));
     },
 
+    myId() { return this.isHost ? 'host' : (this.peer && this.peer.id); },
+
     leave() {
-      if (this.conn) { try { this.conn.close(); } catch (e) {} }
+      const hc = this.hostConn; this.hostConn = null;
+      const cs = this.conns; this.conns = {};
+      if (hc) { try { hc.close(); } catch (e) {} }
+      Object.values(cs).forEach(c => { try { c.close(); } catch (e) {} });
       if (this.peer) { try { this.peer.destroy(); } catch (e) {} }
-      this.conn = null; this.peer = null; this.code = null;
+      this.peer = null; this.code = null;
     }
   };
 
