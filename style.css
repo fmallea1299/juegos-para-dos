@@ -164,3 +164,91 @@ input:focus { border-color: var(--pink); }
 .uc-opps { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .uc-opp { text-align: center; padding: 6px 10px; border-radius: 12px; border: 2px solid transparent; }
 .uc-opp.turn { border-color: var(--green); }
+
+/* ---------- Gato gigante ---------- */
+.ut-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 460px; margin: 0 auto; }
+.ut-small { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px; border-radius: 10px; background: #2a2640; transition: box-shadow .2s; }
+.ut-small.active { box-shadow: 0 0 0 3px var(--green); }
+.ut-cell { aspect-ratio: 1; background: #1a172a; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(.9rem, 4vw, 1.3rem); cursor: pointer; }
+.ut-cell.p0, .ut-big.p0 { color: var(--pink); } .ut-cell.p1, .ut-big.p1 { color: var(--yellow); }
+.ut-big { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: clamp(3rem, 16vw, 5rem); font-weight: 900; background: #1e1b2ecc; border-radius: 10px; }
+.ut-big.p0, .ut-big.p1, .ut-big.draw { display: flex; }
+.ut-big.draw { background: #1e1b2eaa; }
+
+/* ---------- Batalla naval ---------- */
+.nv-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; background: #1f3a6b; padding: 4px; border-radius: 10px; max-width: 420px; margin: 0 auto 8px; }
+.nv-grid.small-grid { max-width: 240px; }
+.nv-cell { aspect-ratio: 1; background: #2d5aa8; border-radius: 3px; position: relative; }
+.nv-cell.ship { background: #8a93a6; }
+.nv-cell.aim { cursor: crosshair; } .nv-cell.aim:hover { background: #3f72cc; }
+.nv-cell.miss::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: #cfe3ff; }
+.nv-cell.hit { background: #ef476f; } .nv-cell.hit::after { content: '✕'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: .7rem; }
+.nv-cell.sunk { background: #6b1a30; }
+.nv-setup .uc-actions, .nv-battle { max-width: 420px; margin: 0 auto; }
+
+/* ---------- Dados ---------- */
+.dz-dice { display: flex; justify-content: center; gap: 8px; margin: 10px 0; }
+.die { font-size: 3.4rem; line-height: 1; cursor: pointer; color: #fff; transition: transform .15s; user-select: none; }
+.die.held { color: var(--yellow); transform: translateY(-8px); text-shadow: 0 0 12px #ffd16688; }
+.die.idle { opacity: .35; }
+.dz-table-wrap { overflow-x: auto; margin-top: 10px; }
+.dz-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.dz-table th, .dz-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid #3a3555; }
+.dz-table th { font-weight: 600; font-size: .8rem; }
+.dz-table td.cat { text-align: left; color: var(--muted); }
+.dz-table td.can { background: #06d6a022; color: var(--green); font-weight: 700; cursor: pointer; border-radius: 6px; }
+.dz-table td.can:hover { background: #06d6a044; }
+.dz-table td.zero { color: #6c6590; }
+.dz-table td.half { color: var(--yellow); }
+.dz-table tr.tot td { font-weight: 800; border-bottom: none; }
+
+/* ---------- Ahorcado ---------- */
+.hg-face { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hg-emoji { font-size: 3rem; } .hg-lives { font-size: .9rem; letter-spacing: 2px; }
+.hg-word-view { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px 0 4px; }
+.hg-word-view span { width: 1.6em; height: 2em; border-bottom: 3px solid var(--text); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; }
+.hg-word-view span.got { color: var(--yellow); }
+.hg-word-view span.sp { border: none; width: .8em; }
+.hg-keys { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 10px; }
+.hg-keys button { padding: 10px 0; border: none; border-radius: 8px; background: #3d3860; color: var(--text); font-weight: 700; cursor: pointer; }
+.hg-keys button:disabled { opacity: .35; cursor: default; }
+.hg-keys button.hit { background: #06d6a055; opacity: .8; } .hg-keys button.miss { background: #ef476f44; }
+
+/* ---------- Stop ---------- */
+.st-letter { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 12px; color: var(--muted); }
+.st-letter b { font-size: 3rem; color: var(--yellow); background: #2a2640; width: 1.5em; height: 1.5em; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.st-row { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 8px; font-weight: 500; margin: 0; }
+.st-row input { margin-bottom: 6px; padding: 9px; }
+.dz-table td small { color: var(--muted); }
+
+/* ---------- Dibuja y adivina ---------- */
+.dr-word { text-align: center; font-size: 1.2rem; margin-bottom: 8px; min-height: 1.5em; }
+.dr-mask { letter-spacing: .15em; font-weight: 700; }
+.dr-canvas-wrap { position: relative; }
+.dr-canvas { width: 100%; aspect-ratio: 4/3; background: #fff; border-radius: 12px; display: block; touch-action: none; }
+.dr-canvas.can { cursor: crosshair; }
+.dr-timer { position: absolute; top: 8px; right: 10px; background: #000a; padding: 3px 10px; border-radius: 99px; font-weight: 700; }
+.dr-timer:empty { display: none; } .dr-timer.low { background: #ef476f; }
+.dr-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.dr-tools button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #3d3860; cursor: pointer; color: var(--text); background: #2a2640; }
+.dr-color.on { outline: 3px solid var(--text); outline-offset: 1px; }
+.dr-size.big { font-size: 1.2rem; }
+.dr-guess { display: flex; gap: 8px; margin: 8px 0; } .dr-guess input { margin: 0; }
+.dr-chat { font-size: .9rem; display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.dr-chat .sys { color: var(--green); }
+
+/* ---------- Reflejos ---------- */
+.rf-pad { height: 46vh; min-height: 240px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #3d3860; user-select: none; touch-action: none; cursor: pointer; transition: background .08s; text-align: center; padding: 10px; }
+.rf-big { font-size: 2.4rem; font-weight: 900; } .rf-small { color: #fffc; margin-top: 6px; }
+.rf-pad.wait { background: #3d3860; } .rf-pad.go { background: #06b37a; } .rf-pad.decoy { background: #d62246; }
+.rf-pad.early { background: #8a5a00; } .rf-pad.done { background: #2a5f8a; } .rf-pad.win { background: #5b3fb0; } .rf-pad.lose { background: #2a2640; }
+.rf-res { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 10px; color: var(--muted); font-size: .9rem; }
+
+/* ---------- Atrapa estrellas y Serpientes ---------- */
+.at-wrap { display: flex; justify-content: center; }
+.at-canvas { width: 100%; max-width: 380px; aspect-ratio: 3/4; border-radius: 14px; touch-action: none; }
+.sn-canvas { width: 100%; max-width: 440px; aspect-ratio: 1; border-radius: 14px; touch-action: none; }
+.sn-pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; margin-top: 10px; }
+.sn-pad button { height: 52px; border: none; border-radius: 12px; background: #3d3860; color: var(--text); font-size: 1.3rem; touch-action: manipulation; }
+.sn-pad button:active { background: #5d54a8; }
