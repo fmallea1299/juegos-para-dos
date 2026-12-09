@@ -2,13 +2,6 @@
   const $ = s => document.querySelector(s);
   const state = { myName: '', oppName: '', current: null, currentId: null };
 
-  // Juegos que vienen pronto (se muestran en gris en el menú).
-  const SOON = [
-    { name: 'Cartas de colores', emoji: '🃏' },
-    { name: 'Sudoku para dos', emoji: '🔢' },
-    { name: 'Memoria', emoji: '🧠' }
-  ];
-
   // ---------- utilidades de pantalla ----------
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -64,12 +57,6 @@
       el.className = 'game-tile';
       el.innerHTML = `<div class="emoji">${g.emoji}</div><div class="name">${g.name}</div>`;
       el.addEventListener('click', () => pickGame(g.id));
-      list.appendChild(el);
-    });
-    SOON.forEach(g => {
-      const el = document.createElement('div');
-      el.className = 'game-tile soon';
-      el.innerHTML = `<div class="emoji">${g.emoji}</div><div class="name">${g.name}</div><div class="muted small">Pronto</div>`;
       list.appendChild(el);
     });
     renderScore();
