@@ -252,3 +252,8 @@ input:focus { border-color: var(--pink); }
 .sn-pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; justify-content: center; margin-top: 10px; }
 .sn-pad button { height: 52px; border: none; border-radius: 12px; background: #3d3860; color: var(--text); font-size: 1.3rem; touch-action: manipulation; }
 .sn-pad button:active { background: #5d54a8; }
+
+/* ---------- Pulido general para celulares ---------- */
+html { -webkit-tap-highlight-color: transparent; }
+button, .game-tile, .c4-cell, .ut-cell, .nv-cell, .sd-cell, .mm-card, .uc, .die, .hg-keys button { touch-action: manipulation; }
+.topbar h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -86,6 +86,7 @@
     stopGame();
     const g = window.Games[id]; if (!g) return;
     state.currentId = id; state.gamePlayers = players;
+    if (!history.state || !history.state.game) history.pushState({ game: true }, '');
     const mySeat = players.findIndex(p => p.id === Net.myId());
     $('#game-title').textContent = g.emoji + ' ' + g.name;
     show('game');
@@ -103,8 +104,11 @@
   }
   function stopGame() {
     if (state.current) { state.current.destroy(); state.current = null; state.currentId = null; }
+    if (history.state && history.state.game) history.back();
   }
 
+  // El botón "atrás" del celular vuelve al menú en vez de salir de la página.
+  window.addEventListener('popstate', () => { if (state.current) $('#btn-back').click(); });
   $('#btn-back').addEventListener('click', () => {
     if (Net.isHost) { Net.broadcast({ t: 'menu' }); stopGame(); renderMenu(); }
     else Net.send({ t: 'menu' });
@@ -115,7 +119,6 @@
     Net.broadcast({ t: 'room', players: state.players });
     if (!state.current) renderMenu();
   }
-  Net.acceptJoins = () => (state.current ? 'busy' : true);
   Net.on('join', id => { /* esperamos su saludo con el nombre */ });
   Net.on('leave', id => {
     const p = state.players.find(x => x.id === id); if (!p) return;
@@ -135,6 +138,11 @@
         case 'hello': {
           if (state.players.some(p => p.id === from)) return;
           let name = String(msg.name || 'Jugador').slice(0, 16);
+          // Si vuelve alguien que se había cortado, reemplazamos su conexión vieja.
+          const old = state.players.find(p => p.id !== 'host' && p.name.toLowerCase() === name.toLowerCase());
+          if (old) Net.drop(old.id); // dispara 'leave': lo quita y, si estaba jugando, todos vuelven al menú
+          else if (state.players.length >= 4) { Net.reject(from, 'full'); return; }
+          else if (state.current) { Net.reject(from, 'busy'); return; }
           if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) name += ' ' + (state.players.length + 1);
           state.players.push({ id: from, name });
           toast(`¡${name} entró! 💞`);
@@ -152,7 +160,7 @@
     } else {
       switch (msg.t) {
         case 'room':
-          state.players = msg.players;
+          state.players = msg.players; rejoining = false;
           setStatus('Conectado', 'on');
           if (!state.current) renderMenu();
           break;
@@ -167,20 +175,30 @@
     }
   });
   Net.on('open', () => Net.send({ t: 'hello', name: state.myName }));
+  // Si se corta la conexión (ej: el celular se bloqueó), intentamos volver a entrar solos una vez.
+  let rejoining = false, lastCode = null;
   Net.on('close', () => {
     stopGame();
+    if (!rejoining && lastCode) {
+      rejoining = true; toast('Se cortó la conexión, reconectando…'); setStatus('Reconectando…', 'wait');
+      Net.join(lastCode); return;
+    }
+    rejoining = false;
     toast('Se cerró la sala o se perdió la conexión 😢');
     Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
+  Net.on('status', s => { if (s === 'reconnecting') setStatus('Reconectando…', 'wait'); else if (s === 'ok') setStatus('Sala abierta', 'on'); });
   Net.on('error', err => {
     const msgs = {
-      'peer-unavailable': 'No encontré esa sala. Revisa el código 🧐',
+      'peer-unavailable': rejoining ? 'La sala ya no está abierta 😢' : 'No encontré esa sala. Revisa el código 🧐',
+      'timeout': 'No se pudo conectar 😕 Si están con datos móviles, prueben con WiFi: algunas compañías bloquean este tipo de conexión.',
       'network': 'Problema de red. Revisa tu internet.',
       'server-error': 'El servidor de conexión no responde. Intenta de nuevo.',
       'browser-incompatible': 'Tu navegador no es compatible. Prueba con Chrome o Safari actualizado.'
     };
     $('#lobby-msg').textContent = msgs[err && err.type] || 'Ocurrió un error de conexión. Intenta otra vez.';
     console.error(err);
+    rejoining = false; lastCode = null;
     stopGame(); Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
 
@@ -201,7 +219,7 @@
     const n = getName(); if (!n) return;
     code = (code || '').trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) { $('#lobby-msg').textContent = 'El código tiene 4 letras.'; return; }
-    state.myName = n; $('#lobby-msg').textContent = 'Conectando…';
+    state.myName = n; $('#lobby-msg').textContent = 'Conectando…'; lastCode = code; rejoining = false;
     setStatus('Conectando…', 'wait');
     Net.join(code);
   }
@@ -212,14 +230,25 @@
     const url = location.origin + location.pathname + '?sala=' + Net.code;
     const text = `¡Juguemos! Entra aquí: ${url} (código ${Net.code})`;
     try {
-      if (navigator.share) { await navigator.share({ title: 'Minijuegos Manantial', text, url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Minijuegos MallIA', text, url }); return; }
       await navigator.clipboard.writeText(url);
       $('#share-msg').textContent = 'Link copiado. Pégalo en WhatsApp 💌';
     } catch (e) { $('#share-msg').textContent = url; }
   });
   $('#btn-leave').addEventListener('click', () => {
+    lastCode = null; rejoining = false;
     stopGame(); Net.leave(); state.players = []; setStatus('Sin conectar', 'off'); show('lobby');
   });
+
+  // Mantener la pantalla encendida mientras están en una sala (si el navegador lo permite),
+  // y avisar antes de cerrar la página por accidente.
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && Net.peer && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+  document.addEventListener('pointerdown', keepAwake);
+  window.addEventListener('beforeunload', e => { if (Net.peer && state.players.length > 1) { e.preventDefault(); e.returnValue = ''; } });
 
   // Link con ?sala=XXXX: se rellena el código y entra sola si ya tiene nombre.
   const urlCode = new URLSearchParams(location.search).get('sala');

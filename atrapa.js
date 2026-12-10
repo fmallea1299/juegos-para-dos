@@ -34,7 +34,7 @@
       simInt = setInterval(hostTick, TICK);
     }
     function hostTick() {
-      const now = Date.now(); H.bx[0] = myX; H.pops = [];
+      const now = Date.now(); H.bx[0] = myX;
       const elapsed = now - H.start;
       if (elapsed >= 0 && elapsed < DURATION) {
         const rate = 0.07 + 0.08 * (elapsed / DURATION) * (0.6 + N * 0.2);
@@ -45,21 +45,20 @@
       }
       for (const it of H.items) {
         it.y += it.vy * TICK;
-        if (!it.gone && it.y >= BY - 12 && it.y <= BY + 10) {
-          // atrapan todos los que estén debajo; si hay varios, el más centrado
-          let best = -1, bd = 1e9;
-          H.bx.forEach((x, i) => { const d = Math.abs(x - it.x); if (d < BW / 2 + 8 && d < bd) { bd = d; best = i; } });
-          if (best >= 0) { it.gone = true; H.pts[best] += TYPES[it.t].v; H.pops.push([it.x, BY - 20, TYPES[it.t].v]); }
-        }
+        // El anfitrión revisa su propia canasta; los demás avisan desde su teléfono lo que atrapan
+        // (así se siente justo aunque la conexión tenga algo de demora).
+        if (!it.gone && it.y >= BY - 12 && it.y <= BY + 10 && Math.abs(myX - it.x) < BW / 2 + 8) hostCatch(0, it);
       }
       H.items = H.items.filter(it => !it.gone && it.y < Hh + 20);
       if (elapsed >= DURATION && !H.over) { H.over = true; clearInterval(simInt); }
       const msg = { S: { game: H.game, items: H.items.map(it => [it.id, Math.round(it.x), Math.round(it.y), it.vy, it.t]), bx: H.bx.map(Math.round), pts: H.pts, left: H.start + DURATION - now, over: H.over, pops: H.pops } };
-      ctx.send(msg); onState(msg.S);
+      ctx.send(msg); onState(msg.S); H.pops = [];
     }
 
+    function hostCatch(p, it) { it.gone = true; H.pts[p] += TYPES[it.t].v; H.pops.push([it.x, BY - 20, TYPES[it.t].v]); }
+
     // ---- ambos ----
-    let pops = [];
+    let pops = [], claimed = new Set();
     function onState(s) {
       S = s; stamp = performance.now();
       setScores(root, 'aw', s.pts);
@@ -80,7 +79,12 @@
       if (!S) return;
       const dt = performance.now() - stamp;
       g.font = '22px system-ui';
-      for (const [, x, y, vy, t] of S.items) g.fillText(TYPES[t].e, x, y + vy * Math.min(dt, 150));
+      for (const [id, x, y, vy, t] of S.items) {
+        if (claimed.has(id)) continue;
+        const yy = y + vy * Math.min(dt, 150);
+        if (!ctx.isHost && !S.over && yy >= BY - 12 && yy <= BY + 10 && Math.abs(myX - x) < BW / 2 + 8) { claimed.add(id); ctx.send({ c: id }); continue; }
+        g.fillText(TYPES[t].e, x, yy);
+      }
       S.bx.forEach((x, i) => { if (i !== me) basket(i === me ? myX : x, i, 0.55); });
       basket(myX, me, 1);
       const now = performance.now(); g.font = 'bold 16px system-ui';
@@ -98,7 +102,11 @@
     if (ctx.isHost) hostNew();
     return {
       onMessage(d, seat) {
-        if (ctx.isHost) { if (typeof d.x === 'number' && H) H.bx[seat] = Math.max(0, Math.min(W, d.x)); else if (d.rematch && H.over) hostNew(); }
+        if (ctx.isHost) {
+          if (typeof d.x === 'number' && H) H.bx[seat] = Math.max(0, Math.min(W, d.x));
+          else if (typeof d.c === 'number' && H && !H.over) { const it = H.items.find(i => i.id === d.c); if (it && !it.gone && it.y >= BY - 60) hostCatch(seat, it); }
+          else if (d.rematch && H.over) hostNew();
+        }
         else if (d.S) onState(d.S);
       },
       destroy() { cancelAnimationFrame(raf); clearInterval(simInt); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', kd); root.innerHTML = ''; }
