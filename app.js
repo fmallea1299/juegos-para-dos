@@ -160,7 +160,7 @@
     } else {
       switch (msg.t) {
         case 'room':
-          state.players = msg.players; rejoining = false;
+          state.players = msg.players; rejoining = false; $('#lobby-msg').textContent = '';
           setStatus('Conectado', 'on');
           if (!state.current) renderMenu();
           break;
