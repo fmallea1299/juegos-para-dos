@@ -2,12 +2,46 @@
 // escribiendo. Adivinar primero da más puntos; quien dibuja gana 1 punto por cada acierto.
 (function () {
   const { esc, dot, scoreBar, setScores, topSeat, shuffle, register } = Kit;
-  const WORDS = ['casa', 'perro', 'gato', 'sol', 'luna', 'árbol', 'flor', 'auto', 'avión', 'barco', 'pizza', 'helado', 'pez', 'corazón', 'estrella',
-    'nube', 'lluvia', 'montaña', 'playa', 'guitarra', 'reloj', 'zapato', 'sombrero', 'anteojos', 'llave', 'teléfono', 'libro', 'cama', 'silla',
-    'manzana', 'plátano', 'uva', 'torta', 'globo', 'regalo', 'mariposa', 'araña', 'serpiente', 'tortuga', 'conejo', 'caracol', 'pájaro', 'elefante',
-    'jirafa', 'castillo', 'cohete', 'robot', 'fantasma', 'dragón', 'corona', 'paraguas', 'bicicleta', 'tren', 'puente', 'volcán', 'arcoíris',
-    'muñeco de nieve', 'pelota', 'taza', 'tenedor', 'vela', 'ancla', 'tijeras', 'lápiz', 'cámara', 'computador', 'pingüino', 'pulpo', 'ballena',
-    'hamburguesa', 'papas fritas', 'cepillo de dientes', 'escalera', 'carpa', 'fogata', 'calavera', 'diamante', 'semáforo', 'sirena', 'pirata'];
+  // Lista de palabras (sin repetidas). Se reparten sin repetir hasta usarlas todas.
+  const WORDS = [
+    'casa', 'perro', 'gato', 'sol', 'luna', 'árbol', 'flor', 'auto', 'avión', 'barco', 'pizza', 'helado', 'pez', 'corazón', 'estrella',
+    'nube', 'lluvia', 'montaña', 'playa', 'guitarra', 'reloj', 'zapato', 'sombrero', 'anteojos', 'llave', 'teléfono', 'libro', 'cama',
+    'silla', 'manzana', 'plátano', 'uva', 'torta', 'globo', 'regalo', 'mariposa', 'araña', 'serpiente', 'tortuga', 'conejo', 'caracol',
+    'pájaro', 'elefante', 'jirafa', 'castillo', 'cohete', 'robot', 'fantasma', 'dragón', 'corona', 'paraguas', 'bicicleta', 'tren',
+    'puente', 'volcán', 'arcoíris', 'pelota', 'taza', 'tenedor', 'vela', 'ancla', 'tijeras', 'lápiz', 'cámara', 'computador', 'pingüino',
+    'pulpo', 'ballena', 'hamburguesa', 'calavera', 'diamante', 'semáforo', 'sirena', 'pirata', 'estrella de mar', 'caballito de mar',
+    'pavo real', 'león', 'tigre', 'mono', 'oso', 'cebra', 'vaca', 'caballo', 'cerdo', 'oveja', 'gallina', 'pato', 'búho', 'rana',
+    'cocodrilo', 'tiburón', 'delfín', 'cangrejo', 'medusa', 'abeja', 'hormiga', 'mosca', 'mosquito', 'gusano', 'ratón', 'murciélago',
+    'lobo', 'zorro', 'ardilla', 'canguro', 'koala', 'camello', 'hipopótamo', 'rinoceronte', 'flamenco', 'loro', 'cisne', 'dinosaurio',
+    'unicornio', 'perezoso', 'mapache', 'erizo', 'llama', 'cóndor', 'puma', 'pera', 'naranja', 'limón', 'frutilla', 'sandía', 'piña',
+    'cereza', 'durazno', 'kiwi', 'palta', 'zanahoria', 'tomate', 'choclo', 'papa', 'cebolla', 'ajo', 'lechuga', 'brócoli', 'champiñón',
+    'pimentón', 'pepino', 'huevo', 'pan', 'queso', 'jamón', 'salchicha', 'empanada', 'sushi', 'taco', 'tallarines', 'arroz', 'sopa',
+    'galleta', 'donut', 'chocolate', 'caramelo', 'paleta', 'cupcake', 'palomitas', 'leche', 'café', 'jugo', 'té', 'sándwich', 'completo',
+    'pollo', 'asado', 'secador de pelo', 'control remoto', 'reloj despertador', 'mesa', 'sofá', 'lámpara', 'ventana', 'puerta', 'escalera',
+    'espejo', 'cuchara', 'cuchillo', 'plato', 'olla', 'sartén', 'refrigerador', 'microondas', 'lavadora', 'televisor', 'almohada',
+    'frazada', 'toalla', 'ducha', 'tina', 'inodoro', 'cepillo', 'jabón', 'peineta', 'plancha', 'escoba', 'balde', 'basurero', 'velador',
+    'cortina', 'alfombra', 'cuadro', 'florero', 'enchufe', 'ampolleta', 'reloj de pulsera', 'lentes de sol', 'camisa', 'pantalón',
+    'vestido', 'falda', 'calcetín', 'bufanda', 'guante', 'gorro', 'chaqueta', 'corbata', 'cinturón', 'mochila', 'cartera', 'billetera',
+    'anillo', 'collar', 'aros', 'bikini', 'pijama', 'botas', 'zapatillas', 'chalas', 'mascarilla', 'globo aerostático', 'cohete espacial',
+    'cohete de juguete', 'carro de bomberos', 'patrulla de policía', 'camión', 'moto', 'bus', 'taxi', 'helicóptero', 'submarino', 'velero',
+    'canoa', 'tractor', 'ambulancia', 'patineta', 'patines', 'ovni', 'carretilla', 'árbol de navidad', 'regalo de navidad',
+    'viejito pascuero', 'muñeco de nieve', 'huevo de pascua', 'conejo de pascua', 'torta de cumpleaños', 'fuegos artificiales', 'reno',
+    'calabaza', 'bruja', 'vampiro', 'momia', 'zombie', 'esqueleto', 'piñata', 'doctor', 'bombero', 'policía', 'cocinero', 'astronauta',
+    'payaso', 'mago', 'princesa', 'rey', 'reina', 'caballero', 'ninja', 'vaquero', 'superhéroe', 'bailarina', 'pintor', 'cantante',
+    'futbolista', 'profesor', 'arco y flecha', 'fútbol', 'básquetbol', 'tenis', 'natación', 'ciclismo', 'boxeo', 'golf', 'esquí', 'surf',
+    'karate', 'bolos', 'ajedrez', 'dardos', 'trofeo', 'medalla', 'llave inglesa', 'mochila escolar', 'goma de borrar', 'martillo',
+    'destornillador', 'clavo', 'serrucho', 'tornillo', 'taladro', 'regla', 'calculadora', 'pizarra', 'sacapuntas', 'cuaderno', 'carta',
+    'sobre', 'buzón', 'paquete', 'sol naciente', 'luna llena', 'atardecer', 'tormenta', 'rayo', 'tornado', 'nieve', 'hielo', 'fuego',
+    'río', 'lago', 'cascada', 'isla', 'desierto', 'cactus', 'bosque', 'cueva', 'planeta', 'cometa', 'eclipse', 'torre eiffel',
+    'castillo de arena', 'carpa de circo', 'rueda de la fortuna', 'montaña rusa', 'pirámide', 'faro', 'molino', 'iglesia', 'escuela',
+    'hospital', 'tobogán', 'columpio', 'guitarra eléctrica', 'control de videojuego', 'robot aspiradora', 'micrófono', 'audífonos',
+    'piano', 'tambor', 'trompeta', 'violín', 'flauta', 'radio', 'parlante', 'celular', 'tablet', 'teclado', 'mouse', 'impresora', 'dron',
+    'videojuego', 'corazón roto', 'huella dactilar', 'beso', 'abrazo', 'sonrisa', 'lágrima', 'ojo', 'nariz', 'boca', 'oreja', 'mano',
+    'pie', 'diente', 'cerebro', 'barba', 'bigote', 'trenza', 'barco pirata', 'loro pirata', 'ancla de barco', 'ampolleta encendida',
+    'mapa', 'brújula', 'tesoro', 'cofre', 'bandera', 'telescopio', 'lupa', 'microscopio', 'imán', 'batería', 'tienda de campaña',
+    'saco de dormir', 'canasta de picnic', 'castillo inflable', 'paracaídas', 'fogata', 'linterna', 'parrilla', 'hamaca', 'piscina',
+    'flotador', 'sombrilla'
+  ];
   const ROUND_SECS = 80;
   const COLORS = ['#1e1b2e', '#ef476f', '#f4b400', '#06b37a', '#3a86ff', '#8d5cf6', '#8b5a2b', '#ffffff'];
   const norm = w => String(w || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
@@ -69,9 +103,22 @@
 
     // ---- anfitrión ----
     let roundTimer = null, wordBag = [];
-    function hostNewGame() { gameNo++; H = { game: gameNo, round: 0, pts: Array(N).fill(0), chat: [] }; wordBag = shuffle(WORDS.slice()); hostRound(); }
+    // La bolsa de palabras se guarda en el teléfono del anfitrión: no se repite ninguna
+    // (ni entre partidas) hasta que se usen todas; ahí se vuelve a barajar.
+    const BAG_KEY = 'jpd:dibuja-bag';
+    function loadBag() {
+      try { const b = JSON.parse(localStorage.getItem(BAG_KEY)); if (Array.isArray(b)) return b.filter(w => WORDS.includes(w)); } catch (e) {}
+      return [];
+    }
+    function nextWord() {
+      if (!wordBag.length) wordBag = shuffle(WORDS.slice());
+      const w = wordBag.pop();
+      try { localStorage.setItem(BAG_KEY, JSON.stringify(wordBag)); } catch (e) {}
+      return w;
+    }
+    function hostNewGame() { gameNo++; H = { game: gameNo, round: 0, pts: Array(N).fill(0), chat: [] }; wordBag = loadBag(); hostRound(); }
     function hostRound() {
-      H.round++; H.drawer = (H.round - 1 + gameNo - 1) % N; H.word = wordBag.pop() || 'gato'; H.solved = []; H.phase = 'draw'; H.chat = [];
+      H.round++; H.drawer = (H.round - 1 + gameNo - 1) % N; H.word = nextWord(); H.solved = []; H.phase = 'draw'; H.chat = [];
       H.endsAt = Date.now() + ROUND_SECS * 1000;
       clearTimeout(roundTimer); roundTimer = setTimeout(() => hostEnd('⏰ ¡Se acabó el tiempo!'), ROUND_SECS * 1000);
       push();

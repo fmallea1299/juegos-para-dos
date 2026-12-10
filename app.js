@@ -212,7 +212,7 @@
     const url = location.origin + location.pathname + '?sala=' + Net.code;
     const text = `¡Juguemos! Entra aquí: ${url} (código ${Net.code})`;
     try {
-      if (navigator.share) { await navigator.share({ title: 'Juegos para Dos', text, url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Minijuegos Manantial', text, url }); return; }
       await navigator.clipboard.writeText(url);
       $('#share-msg').textContent = 'Link copiado. Pégalo en WhatsApp 💌';
     } catch (e) { $('#share-msg').textContent = url; }
